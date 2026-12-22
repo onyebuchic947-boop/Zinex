@@ -255,22 +255,22 @@ class _TitlesCatalogPageState extends State<TitlesCatalogPage> {
                     crossAxisSpacing: 10,
                     childAspectRatio: 0.72,
                   ),
-                  itemCount: titles.length,
+                  itemCount: (_searchQuery.isEmpty && titles.length > 1) ? titles.length - 1 : titles.length,
                   itemBuilder: (_, i) => GestureDetector(
-                    onTap: () => _openDetails(titles[i]),
+                    onTap: () => _openDetails((_searchQuery.isEmpty && titles.length > 1) ? titles[i + 1] : titles[i]),
                     child: Container(
                       clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(borderRadius: BorderRadius.circular(10)),
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          _artwork(titles[i]),
+                          _artwork((_searchQuery.isEmpty && titles.length > 1) ? titles[i + 1] : titles[i]),
                           Positioned(
                             left: 8,
                             right: 8,
                             bottom: 8,
                             child: Text(
-                              _name(titles[i]),
+                              _name((_searchQuery.isEmpty && titles.length > 1) ? titles[i + 1] : titles[i]),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontWeight: FontWeight.bold),
