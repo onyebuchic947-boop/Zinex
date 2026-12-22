@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -10,18 +9,18 @@ Future<void> main() async {
     publishableKey: 'sb_publishable_a4SAFF_6lziRCBBd2YU00Q_3caI7aUC',
   );
 
-  runApp(const ZinexApp());
+  runApp(const ZollyMaxApp());
 }
 
 final supabase = Supabase.instance.client;
 
-class ZinexApp extends StatelessWidget {
-  const ZinexApp({super.key});
+class ZollyMaxApp extends StatelessWidget {
+  const ZollyMaxApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Zinex',
+      title: 'ZollyMax',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -30,14 +29,15 @@ class ZinexApp extends StatelessWidget {
           seedColor: const Color(0xFFE50914),
           brightness: Brightness.dark,
         ),
-        scaffoldBackgroundColor: const Color(0xFF101010),
+        scaffoldBackgroundColor: const Color(0xFF0B0B0B),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF101010),
+          backgroundColor: Color(0xFF0B0B0B),
           foregroundColor: Colors.white,
           centerTitle: false,
+          elevation: 0,
         ),
         cardTheme: CardThemeData(
-          color: const Color(0xFF1D1D1D),
+          color: const Color(0xFF181818),
           elevation: 2,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -45,81 +45,29 @@ class ZinexApp extends StatelessWidget {
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFF1D1D1D),
+          fillColor: const Color(0xFF1C1C1C),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
           ),
         ),
       ),
-      home: const ZinexShell(),
+      home: const TitlesCatalogPage(),
     );
   }
 }
-
-// ============================================================
-// MAIN APPLICATION NAVIGATION
-// ============================================================
-
-class ZinexShell extends StatefulWidget {
-  const ZinexShell({super.key});
-
-  @override
-  State<ZinexShell> createState() => _ZinexShellState();
-}
-
-class _ZinexShellState extends State<ZinexShell> {
-  int _index = 0;
-
-  final List<Widget> _pages = const [
-    TitlesCatalogPage(),
-    OperatorAuthPage(),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _index,
-        children: _pages,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (index) {
-          setState(() {
-            _index = index;
-          });
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.video_library_outlined),
-            selectedIcon: Icon(Icons.video_library),
-            label: 'Catalog',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Operator',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================================================
-// TITLES CATALOG
-// ============================================================
 
 class TitlesCatalogPage extends StatefulWidget {
   const TitlesCatalogPage({super.key});
 
   @override
-  State<TitlesCatalogPage> createState() =>
-      _TitlesCatalogPageState();
+  State<TitlesCatalogPage> createState() => _TitlesCatalogPageState();
 }
 
 class _TitlesCatalogPageState extends State<TitlesCatalogPage> {
-  late Future<List<Map<String, dynamic>>> _titlesFuture;
+  late Future<List>> _titlesFuture;
+  final TextEditingController _searchController = TextEditingController();
+  bool _isSearching = false;
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -127,54 +75,344 @@ class _TitlesCatalogPageState extends State<TitlesCatalogPage> {
     _titlesFuture = _fetchTitles();
   }
 
-  Future<List<Map<String, dynamic>>> _fetchTitles() async {
-    final rows = await supabase
-        .from('titles')
-        .select()
-        .limit(50);
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
+  Future<List>> _fetchTitles() async {
+    final rows = await supabase.from('titles').select().limit(50);
     return rows
-        .map<Map<String, dynamic>>(
-          (row) => Map<String, dynamic>.from(row),
-        )
+        .map>((row) => Map<String, dynamic>.from(row))
         .toList();
   }
 
-  void _reload() {
-    setState(() {
-      _titlesFuture = _fetchTitles();
-    });
-  }
+  void _reload() => setState(() => _titlesFuture = _fetchTitles());
 
   Future<void> _refresh() async {
     final future = _fetchTitles();
-
-    setState(() {
-      _titlesFuture = future;
-    });
-
+    setState(() => _titlesFuture = future);
     try {
       await future;
-    } catch (_) {
-      // FutureBuilder displays the error.
-    }
+    } catch (_) {}
+  }
+
+  String _titleName(Map<String, dynamic> item) =>
+      (item['title'] ?? item['name'] ?? 'Untitled').toString();
+
+  String _titleSubtitle(Map<String, dynamic> item) =>
+      (item['description'] ?? item['genre'] ?? item['id'] ?? '').toString();
+
+  String? _titleImageUrl(Map<String, dynamic> item) {
+    final raw = item['poster_url'] ??
+        item['thumbnail_url'] ??
+        item['image_url'] ??
+        item['cover_url'];
+    if (raw == null) return null;
+    final url = raw.toString().trim();
+    return url.isEmpty ? null : url;
+  }
+
+  void _showTitleDetails(Map<String, dynamic> item) {
+    final name = _titleName(item);
+    final subtitle = _titleSubtitle(item);
+    final genre = (item['genre'] ?? '').toString();
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF181818),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.movie, color: Color(0xFFE50914), size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      name,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (genre.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Chip(
+                  label: Text(genre),
+                  backgroundColor: const Color(0xFF3A1518),
+                ),
+              ],
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Colors.white70,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFE50914),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Playing $name...')),
+                    );
+                  },
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text(
+                    'Play',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildLogo() {
     return Padding(
-      padding: const EdgeInsets.all(5),
+      padding: const EdgeInsets.all(6),
       child: Image.asset(
         'assets/image_9db191c3.jpg',
-        width: 40,
-        height: 40,
+        width: 36,
+        height: 36,
         fit: BoxFit.contain,
-        errorBuilder: (context, error, stackTrace) {
-          return const Icon(
-            Icons.movie_creation_outlined,
-            size: 32,
-            color: Color(0xFFE50914),
-          );
-        },
+        errorBuilder: (_, __, ___) => const Icon(
+          Icons.movie_creation_outlined,
+          size: 30,
+          color: Color(0xFFE50914),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPosterArtwork(Map<String, dynamic> item, {bool isHero = false}) {
+    final imageUrl = _titleImageUrl(item);
+    if (imageUrl != null) {
+      return Image.network(
+        imageUrl,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (_, __, ___) => _buildFallbackArtwork(isHero: isHero),
+      );
+    }
+    return _buildFallbackArtwork(isHero: isHero);
+  }
+
+  Widget _buildFallbackArtwork({bool isHero = false}) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF4A0D12), Color(0xFF1D0C0E), Color(0xFF0E0E0E)],
+        ),
+      ),
+      child: Center(
+        child: Icon(
+          Icons.movie_filter_rounded,
+          size: isHero ? 88 : 44,
+          color: const Color(0xFFE50914).withValues(alpha: 0.45),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeroBanner(Map<String, dynamic> item) {
+    final name = _titleName(item);
+    final subtitle = _titleSubtitle(item);
+
+    return GestureDetector(
+      onTap: () => _showTitleDetails(item),
+      child: Container(
+        height: 340,
+        margin: const EdgeInsets.fromLTRB(12, 8, 12, 18),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            _buildPosterArtwork(item, isHero: true),
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: 0.35),
+                    Colors.black.withValues(alpha: 0.92),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 16,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE50914),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Text(
+                      'FEATURED',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                      height: 1.1,
+                    ),
+                  ),
+                  if (subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Colors.white70,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFE50914),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                          ),
+                          onPressed: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Playing $name...')),
+                            );
+                          },
+                          icon: const Icon(Icons.play_arrow),
+                          label: const Text(
+                            'Play',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Colors.white54),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                          ),
+                          onPressed: () => _showTitleDetails(item),
+                          icon: const Icon(Icons.info_outline),
+                          label: const Text('Info'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPosterCard(Map<String, dynamic> item, {double width = 132}) {
+    final name = _titleName(item);
+
+    return GestureDetector(
+      onTap: () => _showTitleDetails(item),
+      child: SizedBox(
+        width: width,
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _buildPosterArtwork(item),
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.88),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 8,
+                right: 8,
+                bottom: 8,
+                child: Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -183,15 +421,43 @@ class _TitlesCatalogPageState extends State<TitlesCatalogPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        leading: _buildLogo(),
-        title: const Text(
-          'Zinex',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-          ),
-        ),
+        leading: _isSearching ? null : _buildLogo(),
+        title: _isSearching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                onChanged: (value) =>
+                    setState(() => _searchQuery = value.trim().toLowerCase()),
+                decoration: const InputDecoration(
+                  hintText: 'Search movies, series...',
+                  border: InputBorder.none,
+                  filled: false,
+                ),
+              )
+            : const Text(
+                'ZollyMax',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 22,
+                  letterSpacing: 0.4,
+                ),
+              ),
         actions: [
+          IconButton(
+            onPressed: () {
+              setState(() {
+                if (_isSearching) {
+                  _isSearching = false;
+                  _searchQuery = '';
+                  _searchController.clear();
+                } else {
+                  _isSearching = true;
+                }
+              });
+            },
+            icon: Icon(_isSearching ? Icons.close : Icons.search),
+            tooltip: _isSearching ? 'Close search' : 'Search catalog',
+          ),
           IconButton(
             onPressed: _reload,
             icon: const Icon(Icons.refresh),
@@ -199,43 +465,31 @@ class _TitlesCatalogPageState extends State<TitlesCatalogPage> {
           ),
         ],
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
+      body: FutureBuilder<List>>(
         future: _titlesFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
-
           if (snapshot.hasError) {
             return ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(24),
               children: [
                 const SizedBox(height: 100),
-                const Icon(
-                  Icons.cloud_off_outlined,
-                  size: 55,
-                  color: Colors.redAccent,
-                ),
+                const Icon(Icons.cloud_off_outlined,
+                    size: 55, color: Colors.redAccent),
                 const SizedBox(height: 16),
                 const Text(
                   'Could not load titles from Supabase.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 10),
                 Text(
                   '${snapshot.error}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey,
-                  ),
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
                 const SizedBox(height: 20),
                 Center(
@@ -249,23 +503,37 @@ class _TitlesCatalogPageState extends State<TitlesCatalogPage> {
             );
           }
 
-          final titles = snapshot.data ?? [];
+          final allTitles = snapshot.data ?? [];
+          final titles = _searchQuery.isEmpty
+              ? allTitles
+              : allTitles.where((item) {
+                  final name = _titleName(item).toLowerCase();
+                  final subtitle = _titleSubtitle(item).toLowerCase();
+                  final genre = (item['genre'] ?? '').toString().toLowerCase();
+                  return name.contains(_searchQuery) ||
+                      subtitle.contains(_searchQuery) ||
+                      genre.contains(_searchQuery);
+                }).toList();
 
           if (titles.isEmpty) {
             return ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 const SizedBox(height: 140),
-                const Icon(
-                  Icons.video_library_outlined,
+                Icon(
+                  _searchQuery.isEmpty
+                      ? Icons.video_library_outlined
+                      : Icons.search_off,
                   size: 65,
                   color: Colors.grey,
                 ),
                 const SizedBox(height: 16),
-                const Center(
+                Center(
                   child: Text(
-                    'No titles in Supabase yet.',
-                    style: TextStyle(fontSize: 16),
+                    _searchQuery.isEmpty
+                        ? 'No titles in Supabase yet.'
+                        : 'No results for "$_searchQuery"',
+                    style: const TextStyle(fontSize: 16),
                   ),
                 ),
                 const SizedBox(height: 15),
@@ -282,423 +550,48 @@ class _TitlesCatalogPageState extends State<TitlesCatalogPage> {
 
           return RefreshIndicator(
             onRefresh: _refresh,
-            child: ListView.separated(
+            child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(12),
-              itemCount: titles.length,
-              separatorBuilder: (context, index) {
-                return const SizedBox(height: 8);
-              },
-              itemBuilder: (context, index) {
-                final item = titles[index];
-
-                final name = (
-                  item['title'] ??
-                  item['name'] ??
-                  'Untitled'
-                ).toString();
-
-                final subtitle = (
-                  item['description'] ??
-                  item['genre'] ??
-                  item['id'] ??
-                  ''
-                ).toString();
-
-                return Card(
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    leading: const CircleAvatar(
-                      backgroundColor: Color(0xFF3A1518),
-                      child: Icon(
-                        Icons.movie_outlined,
-                        color: Color(0xFFE50914),
-                      ),
-                    ),
-                    title: Text(
-                      name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    subtitle: subtitle.isEmpty
-                        ? null
-                        : Text(
-                            subtitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                    trailing: const Icon(
-                      Icons.chevron_right,
-                      color: Colors.grey,
-                    ),
-                  ),
-                );
-              },
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-// ============================================================
-// STUDIO OPERATOR AUTHENTICATION
-// ============================================================
-
-class OperatorAuthPage extends StatefulWidget {
-  const OperatorAuthPage({super.key});
-
-  @override
-  State<OperatorAuthPage> createState() =>
-      _OperatorAuthPageState();
-}
-
-class _OperatorAuthPageState extends State<OperatorAuthPage> {
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-
-  bool _loading = false;
-  bool _obscurePassword = true;
-
-  String? _status;
-
-  @override
-  void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
-
-  // ----------------------------------------------------------
-  // OPERATOR SIGN IN
-  // ----------------------------------------------------------
-
-  Future<void> _signIn() async {
-    final email = _emailController.text.trim();
-    final password = _passwordController.text;
-
-    if (email.isEmpty || password.isEmpty) {
-      setState(() {
-        _status = 'Please enter your email and password.';
-      });
-      return;
-    }
-
-    if (!email.contains('@')) {
-      setState(() {
-        _status = 'Please enter a valid email address.';
-      });
-      return;
-    }
-
-    setState(() {
-      _loading = true;
-      _status = null;
-    });
-
-    try {
-      await supabase.auth.signInWithPassword(
-        email: email,
-        password: password,
-      );
-
-      if (!mounted) return;
-
-      setState(() {
-        _status = 'Successfully signed in.';
-      });
-    } on AuthException catch (error) {
-      if (!mounted) return;
-
-      setState(() {
-        _status = error.message;
-      });
-    } catch (error) {
-      if (!mounted) return;
-
-      setState(() {
-        _status = 'Unable to sign in. Please try again.';
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-        });
-      }
-    }
-  }
-
-  // ----------------------------------------------------------
-  // OPERATOR SIGN OUT
-  // ----------------------------------------------------------
-
-  Future<void> _signOut() async {
-    setState(() {
-      _loading = true;
-      _status = null;
-    });
-
-    try {
-      await supabase.auth.signOut();
-
-      if (!mounted) return;
-
-      setState(() {
-        _status = 'Signed out successfully.';
-      });
-    } on AuthException catch (error) {
-      if (!mounted) return;
-
-      setState(() {
-        _status = error.message;
-      });
-    } catch (error) {
-      if (!mounted) return;
-
-      setState(() {
-        _status = 'Unable to sign out. Please try again.';
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-        });
-      }
-    }
-  }
-
-  // ----------------------------------------------------------
-  // OPERATOR LOGIN SCREEN
-  // ----------------------------------------------------------
-
-  Widget _buildLoginForm() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Icon(
-          Icons.admin_panel_settings_outlined,
-          size: 75,
-          color: Color(0xFFE50914),
-        ),
-
-        const SizedBox(height: 20),
-
-        const Text(
-          'Studio Operator',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-
-        const SizedBox(height: 8),
-
-        const Text(
-          'Sign in to access your operator account.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Colors.grey,
-            fontSize: 14,
-          ),
-        ),
-
-        const SizedBox(height: 30),
-
-        TextField(
-          controller: _emailController,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          autocorrect: false,
-          decoration: const InputDecoration(
-            labelText: 'Email address',
-            prefixIcon: Icon(Icons.email_outlined),
-            border: OutlineInputBorder(),
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        TextField(
-          controller: _passwordController,
-          obscureText: _obscurePassword,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) {
-            if (!_loading) {
-              _signIn();
-            }
-          },
-          decoration: InputDecoration(
-            labelText: 'Password',
-            prefixIcon: const Icon(Icons.lock_outline),
-            border: const OutlineInputBorder(),
-            suffixIcon: IconButton(
-              onPressed: () {
-                setState(() {
-                  _obscurePassword = !_obscurePassword;
-                });
-              },
-              icon: Icon(
-                _obscurePassword
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
-              ),
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 22),
-
-        SizedBox(
-          height: 52,
-          child: FilledButton(
-            onPressed: _loading ? null : _signIn,
-            child: _loading
-                ? const SizedBox(
-                    height: 22,
-                    width: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                    ),
-                  )
-                : const Text(
-                    'Sign in',
-                    style: TextStyle(
-                      fontSize: 16,
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [
+                if (_searchQuery.isEmpty) _buildHeroBanner(titles.first),
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: Text(
+                    _searchQuery.isEmpty ? 'Trending Now' : 'Search Results',
+                    style: const TextStyle(
+                      fontSize: 18,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-          ),
-        ),
-
-        if (_status != null) ...[
-          const SizedBox(height: 18),
-          Text(
-            _status!,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13,
-              color: Colors.orangeAccent,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  // ----------------------------------------------------------
-  // SIGNED-IN OPERATOR SCREEN
-  // ----------------------------------------------------------
-
-  Widget _buildOperatorDashboard(User user) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Icon(
-          Icons.verified_user_outlined,
-          size: 75,
-          color: Colors.green,
-        ),
-
-        const SizedBox(height: 20),
-
-        const Text(
-          'Account signed in',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 23,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        const Text(
-          'Authenticated account:',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.grey),
-        ),
-
-        const SizedBox(height: 8),
-
-        SelectableText(
-          user.email ?? user.id,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-
-        const SizedBox(height: 8),
-
-        SelectableText(
-          'User ID: ${user.id}',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 11,
-            color: Colors.grey,
-          ),
-        ),
-
-        const SizedBox(height: 25),
-
-        SizedBox(
-          height: 50,
-          child: OutlinedButton.icon(
-            onPressed: _loading ? null : _signOut,
-            icon: const Icon(Icons.logout),
-            label: const Text('Sign out'),
-          ),
-        ),
-
-        if (_status != null) ...[
-          const SizedBox(height: 15),
-          Text(
-            _status!,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.greenAccent,
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  // ----------------------------------------------------------
-  // MAIN OPERATOR PAGE
-  // ----------------------------------------------------------
-
-  @override
-  Widget build(BuildContext context) {
-    final user = supabase.auth.currentUser;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Operator',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: 450,
-            ),
-            child: user != null
-                ? _buildOperatorDashboard(user)
-                : _buildLoginForm(),
-          ),
-        ),
-      ),
-    );
-  }
-}
+                ),
+                if (_searchQuery.isEmpty)
+                  SizedBox(
+                    height: 190,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      itemCount: titles.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 10),
+                      itemBuilder: (context, index) =>
+                          _buildPosterCard(titles[index]),
+                    ),
+                  ),
+                if (_searchQuery.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(14, 18, 14, 8),
+                    child: Text(
+                      'All Titles',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physic
