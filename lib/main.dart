@@ -1,3 +1,4 @@
+import 'package:video_player/video_player.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -159,8 +160,18 @@ class _TitlesCatalogPageState extends State<TitlesCatalogPage> {
                 style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE50914)),
                 onPressed: () {
                   Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Playing $name...')),
+                  final url = (item['video_url'] ?? '').toString().trim();
+                  if (url.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('No video URL yet for $name.')),
+                    );
+                    return;
+                  }
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ZollyMaxPlayerPage(title: name, videoUrl: url),
+                    ),
                   );
                 },
                 icon: const Icon(Icons.play_arrow),
@@ -354,6 +365,79 @@ class _OperatorAuthPageState extends State<OperatorAuthPage> {
                 FilledButton(onPressed: _loading ? null : _signIn, child: const Text('Sign in')),
                 if (_status != null) Text(_status!),
               ]),
+      ),
+    );
+  }
+}
+
+
+class ZollyMaxPlayerPage extends StatefulWidget {
+  final String title;
+  final String videoUrl;
+  const ZollyMaxPlayerPage({
+    super.key,
+    required this.title,
+    required this.videoUrl,
+  });
+
+  @override
+  State<ZollyMaxPlayerPage> createState() => _ZollyMaxPlayerPageState();
+}
+
+class _ZollyMaxPlayerPageState extends State<ZollyMaxPlayerPage> {
+  late final VideoPlayerController _controller;
+  bool _ready = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.networkUrl(Uri.parse(widget.videoUrl))
+      ..initialize().then((_) {
+        if (!mounted) return;
+        setState(() => _ready = true);
+        _controller.play();
+      }).catchError((e) {
+        if (!mounted) return;
+        setState(() => _error = e.toString());
+      });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        title: Text(widget.title),
+      ),
+      body: Center(
+        child: _error != null
+            ? Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text('Playback error: $_error', textAlign: TextAlign.center),
+              )
+            : !_ready
+                ? const CircularProgressIndicator(color: Color(0xFFE50914))
+                : GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _controller.value.isPlaying
+                            ? _controller.pause()
+                            : _controller.play();
+                      });
+                    },
+                    child: AspectRatio(
+                      aspectRatio: _controller.value.aspectRatio,
+                      child: VideoPlayer(_controller),
+                    ),
+                  ),
       ),
     );
   }

@@ -48,6 +48,7 @@ dependencies:
 
   # Supabase integration for authentication, database and backend services.
   supabase_flutter: ^2.18.5
+  video_player: ^2.14.1
 
 # Development dependencies.
 dev_dependencies:
