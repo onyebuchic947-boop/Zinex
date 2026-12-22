@@ -158,7 +158,7 @@ class _TitlesCatalogPageState extends State<TitlesCatalogPage> {
           return ListView.separated(
             padding: const EdgeInsets.all(12),
             itemCount: titles.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
               final item = Map<String, dynamic>.from(titles[index] as Map);
               final name =
