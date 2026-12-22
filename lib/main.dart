@@ -46,7 +46,7 @@ class TitlesCatalogPage extends StatefulWidget {
 }
 
 class _TitlesCatalogPageState extends State<TitlesCatalogPage> {
-  late Future<List<Map<String, dynamic>> _titlesFuture;
+  late Future<List<Map<String, dynamic>>> _titlesFuture;
   final TextEditingController _searchController = TextEditingController();
   bool _isSearching = false;
   String _searchQuery = '';
@@ -63,7 +63,7 @@ class _TitlesCatalogPageState extends State<TitlesCatalogPage> {
     super.dispose();
   }
 
-  Future<List<Map<String, dynamic>> _fetchTitles() async {
+  Future<List<Map<String, dynamic>>> _fetchTitles() async {
     final rows = await supabase.from('titles').select().limit(50);
     return rows
         .map<Map<String, dynamic>>((row) => Map<String, dynamic>.from(row))
@@ -200,7 +200,7 @@ class _TitlesCatalogPageState extends State<TitlesCatalogPage> {
           IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
         ],
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>(
+      body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _titlesFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
